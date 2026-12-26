@@ -386,6 +386,18 @@ where
             if using_cached_reset_properties {
                 LonghandIdSet::late_group_only_inherited()
             } else {
+                // Border and outline resets retain the unzoomed medium
+                // constant until the effective zoom is known. Seed initial
+                // widths here before late declarations can override them.
+                if !context.builder.effective_zoom.is_one() {
+                    let medium = crate::values::specified::border::BorderSideWidth::medium()
+                        .to_computed_value(&context);
+                    context.builder.set_border_top_width(medium.clone());
+                    context.builder.set_border_right_width(medium.clone());
+                    context.builder.set_border_bottom_width(medium.clone());
+                    context.builder.set_border_left_width(medium.clone());
+                    context.builder.set_outline_width(medium);
+                }
                 LonghandIdSet::late_group()
             }
         },
