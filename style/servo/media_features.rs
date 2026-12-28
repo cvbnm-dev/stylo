@@ -11,6 +11,7 @@ use crate::queries::values::{
     PrefersReducedTransparency,
 };
 use crate::values::computed::{CSSPixelLength, Context, Ratio, Resolution};
+use crate::values::specified::color::ForcedColors;
 use std::fmt::Debug;
 use std::sync::LazyLock;
 
@@ -85,6 +86,15 @@ fn eval_prefers_contrast(context: &Context, query_value: Option<PrefersContrast>
     match query_value {
         Some(v) => contrast == v,
         None => contrast != PrefersContrast::NoPreference,
+    }
+}
+
+/// <https://drafts.csswg.org/mediaqueries-5/#forced-colors>
+fn eval_forced_colors(context: &Context, query_value: Option<ForcedColors>) -> bool {
+    let forced = context.device().forced_colors();
+    match query_value {
+        Some(value) => value == forced,
+        None => forced != ForcedColors::None,
     }
 }
 
@@ -218,7 +228,7 @@ fn eval_scripting(context: &Context, query_value: Option<Scripting>) -> bool {
 }
 
 /// A list with all the media features that Servo supports.
-pub static MEDIA_FEATURES: LazyLock<[QueryFeatureDescription; 20]> = LazyLock::new(|| {
+pub static MEDIA_FEATURES: LazyLock<[QueryFeatureDescription; 21]> = LazyLock::new(|| {
     [
         feature!(
             atom!("width"),
@@ -342,6 +352,12 @@ pub static MEDIA_FEATURES: LazyLock<[QueryFeatureDescription; 20]> = LazyLock::n
             crate::Atom::from("scripting"),
             AllowsRanges::No,
             keyword_evaluator!(eval_scripting, Scripting),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            crate::Atom::from("forced-colors"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_forced_colors, ForcedColors),
             FeatureFlags::empty(),
         ),
     ]
