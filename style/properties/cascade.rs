@@ -395,6 +395,16 @@ where
                 cascade.try_to_use_cached_properties(&mut context, rule_cache, guards);
 
             if !using_cached_properties {
+                // Seed the initial keyword widths before applying late declarations.
+                if !context.builder.effective_zoom.is_one() {
+                    let medium = crate::values::specified::border::BorderSideWidth::medium()
+                        .to_computed_value(&context);
+                    context.builder.set_border_top_width(medium.clone());
+                    context.builder.set_border_right_width(medium.clone());
+                    context.builder.set_border_bottom_width(medium.clone());
+                    context.builder.set_border_left_width(medium.clone());
+                    context.builder.set_outline_width(medium);
+                }
                 LonghandIdSet::late_group()
             } else {
                 match cascade.cascade_reparenting {

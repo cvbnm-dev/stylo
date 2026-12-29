@@ -73,6 +73,8 @@ pub(super) struct ExtraDeviceData {
 pub struct MediaData {
     /// The current media type used by de device.
     pub media_type: MediaType,
+    /// Whether scripting is enabled for the current document.
+    pub scripting_enabled: bool,
     /// The current viewport size, in CSS pixels.
     pub viewport_size: Size2D<f32, CSSPixel>,
     /// The current screen size, in device pixels.
