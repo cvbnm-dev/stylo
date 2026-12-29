@@ -11,7 +11,9 @@ use crate::queries::values::{
     PrefersReducedTransparency,
 };
 use crate::values::computed::{CSSPixelLength, Context, Ratio, Resolution};
+use crate::values::specified::color::ForcedColors;
 use std::fmt::Debug;
+use std::sync::LazyLock;
 
 /// https://drafts.csswg.org/mediaqueries-4/#width
 fn eval_width(context: &Context) -> CSSPixelLength {
@@ -84,6 +86,15 @@ fn eval_prefers_contrast(context: &Context, query_value: Option<PrefersContrast>
     match query_value {
         Some(v) => contrast == v,
         None => contrast != PrefersContrast::NoPreference,
+    }
+}
+
+/// <https://drafts.csswg.org/mediaqueries-5/#forced-colors>
+fn eval_forced_colors(context: &Context, query_value: Option<ForcedColors>) -> bool {
+    let forced = context.device().forced_colors();
+    match query_value {
+        Some(value) => value == forced,
+        None => forced != ForcedColors::None,
     }
 }
 
@@ -198,123 +209,155 @@ fn eval_aspect_ratio(context: &Context) -> Ratio {
     Ratio::new(size.width.0 as f32, size.height.0 as f32)
 }
 
+/// <https://drafts.csswg.org/mediaqueries-5/#scripting>
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+enum Scripting {
+    None,
+    InitialOnly,
+    Enabled,
+}
+
+fn eval_scripting(context: &Context, query_value: Option<Scripting>) -> bool {
+    let enabled = context.device().media_data().scripting_enabled;
+    match query_value {
+        None | Some(Scripting::Enabled) => enabled,
+        Some(Scripting::None) => !enabled,
+        Some(Scripting::InitialOnly) => false,
+    }
+}
+
 /// A list with all the media features that Servo supports.
-pub static MEDIA_FEATURES: [QueryFeatureDescription; 19] = [
-    feature!(
-        atom!("width"),
-        AllowsRanges::Yes,
-        Evaluator::Length(eval_width),
-        FeatureFlags::VIEWPORT_DEPENDENT,
-    ),
-    feature!(
-        atom!("height"),
-        AllowsRanges::Yes,
-        Evaluator::Length(eval_height),
-        FeatureFlags::VIEWPORT_DEPENDENT,
-    ),
-    feature!(
-        atom!("orientation"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_orientation, Orientation),
-        FeatureFlags::VIEWPORT_DEPENDENT,
-    ),
-    feature!(
-        atom!("pointer"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_pointer, Pointer),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("any-pointer"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_any_pointer, Pointer),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("hover"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_hover, Hover),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("any-hover"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_any_hover, Hover),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("aspect-ratio"),
-        AllowsRanges::Yes,
-        Evaluator::NumberRatio(eval_aspect_ratio),
-        FeatureFlags::VIEWPORT_DEPENDENT,
-    ),
-    feature!(
-        atom!("device-width"),
-        AllowsRanges::Yes,
-        Evaluator::Length(eval_device_width),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("device-height"),
-        AllowsRanges::Yes,
-        Evaluator::Length(eval_device_height),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("device-aspect-ratio"),
-        AllowsRanges::Yes,
-        Evaluator::NumberRatio(eval_device_aspect_ratio),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("scan"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_scan, Scan),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("resolution"),
-        AllowsRanges::Yes,
-        Evaluator::Resolution(eval_resolution),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("device-pixel-ratio"),
-        AllowsRanges::Yes,
-        Evaluator::Float(eval_device_pixel_ratio),
-        FeatureFlags::WEBKIT_PREFIX,
-    ),
-    feature!(
-        atom!("-moz-device-pixel-ratio"),
-        AllowsRanges::Yes,
-        Evaluator::Float(eval_device_pixel_ratio),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("prefers-color-scheme"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_prefers_color_scheme, PrefersColorScheme),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("prefers-contrast"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_prefers_contrast, PrefersContrast),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("prefers-reduced-motion"),
-        AllowsRanges::No,
-        keyword_evaluator!(eval_prefers_reduced_motion, PrefersReducedMotion),
-        FeatureFlags::empty(),
-    ),
-    feature!(
-        atom!("prefers-reduced-transparency"),
-        AllowsRanges::No,
-        keyword_evaluator!(
-            eval_prefers_reduced_transparency,
-            PrefersReducedTransparency
+pub static MEDIA_FEATURES: LazyLock<[QueryFeatureDescription; 21]> = LazyLock::new(|| {
+    [
+        feature!(
+            atom!("width"),
+            AllowsRanges::Yes,
+            Evaluator::Length(eval_width),
+            FeatureFlags::VIEWPORT_DEPENDENT,
         ),
-        FeatureFlags::empty(),
-    ),
-];
+        feature!(
+            atom!("height"),
+            AllowsRanges::Yes,
+            Evaluator::Length(eval_height),
+            FeatureFlags::VIEWPORT_DEPENDENT,
+        ),
+        feature!(
+            atom!("orientation"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_orientation, Orientation),
+            FeatureFlags::VIEWPORT_DEPENDENT,
+        ),
+        feature!(
+            atom!("pointer"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_pointer, Pointer),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("any-pointer"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_any_pointer, Pointer),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("hover"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_hover, Hover),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("any-hover"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_any_hover, Hover),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("aspect-ratio"),
+            AllowsRanges::Yes,
+            Evaluator::NumberRatio(eval_aspect_ratio),
+            FeatureFlags::VIEWPORT_DEPENDENT,
+        ),
+        feature!(
+            atom!("device-width"),
+            AllowsRanges::Yes,
+            Evaluator::Length(eval_device_width),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("device-height"),
+            AllowsRanges::Yes,
+            Evaluator::Length(eval_device_height),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("device-aspect-ratio"),
+            AllowsRanges::Yes,
+            Evaluator::NumberRatio(eval_device_aspect_ratio),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("scan"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_scan, Scan),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("resolution"),
+            AllowsRanges::Yes,
+            Evaluator::Resolution(eval_resolution),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("device-pixel-ratio"),
+            AllowsRanges::Yes,
+            Evaluator::Float(eval_device_pixel_ratio),
+            FeatureFlags::WEBKIT_PREFIX,
+        ),
+        feature!(
+            atom!("-moz-device-pixel-ratio"),
+            AllowsRanges::Yes,
+            Evaluator::Float(eval_device_pixel_ratio),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("prefers-color-scheme"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_prefers_color_scheme, PrefersColorScheme),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("prefers-contrast"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_prefers_contrast, PrefersContrast),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("prefers-reduced-motion"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_prefers_reduced_motion, PrefersReducedMotion),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            atom!("prefers-reduced-transparency"),
+            AllowsRanges::No,
+            keyword_evaluator!(
+                eval_prefers_reduced_transparency,
+                PrefersReducedTransparency
+            ),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            crate::Atom::from("scripting"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_scripting, Scripting),
+            FeatureFlags::empty(),
+        ),
+        feature!(
+            crate::Atom::from("forced-colors"),
+            AllowsRanges::No,
+            keyword_evaluator!(eval_forced_colors, ForcedColors),
+            FeatureFlags::empty(),
+        ),
+    ]
+});
